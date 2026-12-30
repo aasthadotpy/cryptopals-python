@@ -18,8 +18,12 @@ Run tests from the repository root:
 python3 -m unittest discover -s tests -v
 ```
 
-The initial tests are skipped until I implement the corresponding challenges.
-Remove each skip decorator when its solution is ready.
+Run a challenge as a module from the repository root, so that its imports of
+shared helpers in `cryptopals/utils.py` resolve:
+
+```bash
+python3 -m cryptopals.set01.challenge03
+```
 
 ## Layout
 
@@ -32,10 +36,10 @@ Remove each skip decorator when its solution is ready.
 
 ### Set 1
 
-- [ ] Challenge 1
-- [ ] Challenge 2
-- [ ] Challenge 3
-- [ ] Challenge 4
+- [x] Challenge 1
+- [x] Challenge 2
+- [x] Challenge 3
+- [x] Challenge 4
 - [ ] Challenge 5
 - [ ] Challenge 6
 - [ ] Challenge 7

@@ -25,8 +25,10 @@ and produce `"NDg2OQ=="`.
 - `.decode("ascii")`: converts those Base64 bytes to a Python string. ASCII is
   sufficient because all Base64 characters belong to the ASCII character set.
 - `input(...)`: displays a prompt and returns the console input as a string.
-- `print(...)`: displays the intermediate bytes and final result. The `f"..."`
-  strings insert variable values into the displayed messages.
+- `print(...)`: displays the intermediate bytes and final result in the console
+  code. The `f"..."` strings insert variable values into the displayed messages.
+  The function itself does not print, so tests and other callers get no extra
+  output.
 
 ### Steps and why each is needed
 
@@ -38,8 +40,9 @@ and produce `"NDg2OQ=="`.
 4. **Convert hex text to bytes using `bytes.fromhex()`.** The encoder needs the
    actual data represented by the hex digits, rather than the characters used
    to write those digits.
-5. **Print `byte_data`.** This is a debugging aid that helps us see the decoded
-   data; it is optional and does not affect the conversion.
+5. **Print the decoded bytes (console code only).** This debugging aid shows the
+   decoded data. It was moved out of `hex_to_base64()` so the function only
+   converts and returns.
 6. **Encode the bytes using `base64.b64encode()`.** This represents the same data
    using Base64 characters.
 7. **Decode the encoded bytes with `.decode("ascii")`.** The function promises
@@ -56,7 +59,7 @@ not trigger the prompts.
 From the repository root, run:
 
 ```bash
-python3 cryptopals/set01/challenge01.py
+python3 -m cryptopals.set01.challenge01
 ```
 
 Example console session:
@@ -107,8 +110,7 @@ No imported library is needed for the conversion and XOR operation.
 - `fixed_xor(left: str, right: str) -> str`: the current solution accepts hex
   strings and returns the XOR result as hex text.
 - `bytes.fromhex(...)`: converts each input hex string to its underlying bytes.
-- `len(...)`: currently checks the input text lengths. Checking decoded buffer
-  lengths instead is the recommended improvement below.
+- `len(...)`: checks the decoded buffer lengths, after `bytes.fromhex()`.
 - `ValueError`: signals that the input lengths are incompatible.
 - `zip(left_bytes, right_bytes)`: pairs bytes at the same position. Iterating
   over a `bytes` object yields integer values from 0 to 255.
@@ -117,7 +119,7 @@ No imported library is needed for the conversion and XOR operation.
 - `.hex()`: converts the result buffer to a hexadecimal string for display.
 - `input(...)` and `print(...)`: read console inputs and display the result.
 
-### Steps and reasons for the proposed correction
+### Steps and reasons
 
 1. **Read two hex strings.** Hex makes binary inputs easy to type and inspect.
 2. **Decode both with `bytes.fromhex()`.** XOR should operate on the represented
@@ -133,8 +135,8 @@ No imported library is needed for the conversion and XOR operation.
 6. **Return `result.hex()` and print it directly.** The function now returns
    readable hex text, matching its `-> str` annotation.
 
-The current solution constructs XOR bytes and returns their hex representation. This
-recommended version also moves the length check after decoding:
+The solution decodes first, then checks lengths, then builds the XOR bytes and
+returns their hex representation:
 
 ```python
 left_bytes = bytes.fromhex(left)
@@ -148,7 +150,7 @@ The expression inside `bytes(...)` generates one XOR result for each byte pair.
 
 ### Trying and checking an input
 
-Run `python3 cryptopals/set01/challenge02.py` from the repository root. Inputs
+Run `python3 -m cryptopals.set01.challenge02` from the repository root. Inputs
 `0f00` and `f00f` should display
 `XOR result:  ff0f`.
 
@@ -159,11 +161,10 @@ assert fixed_xor("0f00", "f00f") == "ff0f"
 ```
 
 The original implementation raised `TypeError` at
-`left_bytes ^ right_bytes`; the current solution fixes this. The existing test in `tests/test_challenge02.py`
-is skipped and passes raw bytes as inputs. It must be aligned with the chosen
-interface before it can validate the solution: either use hex strings in that
-test, or make the function accept bytes and decode console input before calling
-it.
+`left_bytes ^ right_bytes`; the current solution fixes this.
+`tests/test_challenge02.py` uses hex strings, matching the function's
+interface, and covers the challenge example, unequal lengths, leading zero
+bytes, and whitespace in the hex input.
 
 ### Mistakes / surprises
 
@@ -173,8 +174,8 @@ it.
   It does not accept a byte buffer. Use the buffer's `.hex()` method instead.
 - Validate buffer lengths after decoding, rather than comparing hex text
   lengths.
-- The solution and test currently disagree about whether inputs are hex text
-  or raw bytes.
+- The first version of the test passed raw bytes while the function took hex
+  text. Tests must use the same interface as the code they check.
 
 ### What I learned
 
@@ -280,13 +281,22 @@ can improve it later.
 - Run the supplied ciphertext through all keys and inspect the top candidates.
   The best one should read as an English sentence.
 
+### Shared helpers
+
+`english_score()`, `single_byte_xor()` and `break_single_byte_xor()` now live in
+`cryptopals/utils.py`, because Challenge 4 needs the same search.
+`break_single_byte_xor()` returns `(best_score, best_key, best_plaintext)`;
+`find_single_byte_xor_key()` returns only the key, and the console code prints
+the recovered message. Tests encrypt our own sample sentence with known keys
+and check that the key is recovered, which avoids spoiling the answer.
+
 ### Mistakes / surprises and lessons
 
 - A representation such as `b'\x1b773...'` is still encrypted data. Printable
   characters appear because Python uses readable ASCII characters when showing
   byte values; this does not mean the message has been decrypted.
-- The current `find_single_byte_xor_key()` now searches all keys, prints the
-  winning message bytes, and returns the integer key as annotated.
+- `find_single_byte_xor_key()` searches all keys and returns the integer key
+  as annotated; printing happens in the console code, not the function.
 - Do not discard candidates simply because they are valid ASCII, or accept the
   first readable candidate. Score all keys and compare the results.
 - Decode to text for display after evaluating the raw byte candidates. Some
@@ -340,9 +350,13 @@ highest score across the file. No key or plaintext was revealed during review.
 
 - Initialization inside a loop resets state on each iteration. The placement
   must match whether a value belongs to one line or the entire search.
-- Relative file paths are resolved from the working directory. The current
-  absolute path works on this machine but will need adjusting elsewhere.
-- Skip blank lines if the input file may contain them.
+- Relative file paths are resolved from the working directory. The first
+  version used an absolute path that only worked on one machine. The data path
+  is now built from `Path(__file__)`, the location of the source file, so it
+  works from any folder and after cloning.
+- Code at the top level of a module runs on import. The search now lives in
+  `detect_single_byte_xor()` behind a main guard, so tests can import it.
+- Blank lines are skipped, and the result includes the winning line number.
 - The highest heuristic score is a candidate to inspect, not proof of English.
 
 Add an entry for each challenge as you work through the set, covering the goal,

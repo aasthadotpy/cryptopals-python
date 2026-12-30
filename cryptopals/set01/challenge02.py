@@ -6,12 +6,15 @@ and produces their XOR combination
 
 def fixed_xor(left: str, right: str) -> str:
 
-    if len(left) != len(right):
-        raise ValueError("Input buffers should be of equal length")
-
     left_bytes = bytes.fromhex(left)
     right_bytes = bytes.fromhex(right)
-    result = bytes(a ^ b for a,b in zip(left_bytes, right_bytes))
+
+    # Compare decoded lengths: hex text may contain whitespace, and zip()
+    # would otherwise stop silently at the end of the shorter buffer.
+    if len(left_bytes) != len(right_bytes):
+        raise ValueError("Input buffers should be of equal length")
+
+    result = bytes(a ^ b for a, b in zip(left_bytes, right_bytes))
 
     return result.hex()
 
